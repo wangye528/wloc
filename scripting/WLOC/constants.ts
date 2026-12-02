@@ -13,8 +13,11 @@ export const DEFAULT_SPAN = {
   longitudeDelta: 0.02,
 };
 
-/** 设备代理写入接口默认地址（WLOC 模块拦截 gs-loc.apple.com） */
-export const DEFAULT_SAVE_API = "https://gs-loc.apple.com/wloc-settings/save";
+/** 设备管理接口: 与选点页同源, 由设备代理模块在本机拦截(旧地址仍然兼容)。 */
+export const DEFAULT_SAVE_API = "https://wloc-spoofer.xianggangyx.workers.dev/wloc-settings/save";
+
+/** 历史上的 Apple 保存路径: 仅用于把旧设置迁移到当前管理地址。 */
+export const LEGACY_SAVE_API = "https://gs-loc.apple.com/wloc-settings/save";
 
 /** 自建 Worker 处理百度与复杂分享链接，返回 WGS-84。 */
 export const DEFAULT_PARSE_API = "https://wloc-spoofer.xianggangyx.workers.dev/api/parse";

@@ -37,7 +37,7 @@ export type MapLayerId = "standard" | "imagery" | "hybrid";
 
 /** 应用持久化设置 */
 export interface AppSettings {
-  /** 设备代理写入接口地址，默认指向 apple 的 wloc-settings/save */
+  /** 设备代理写入接口地址，默认指向当前部署同源的 wloc-settings/save */
   saveApi: string;
   /** 默认地图图层 */
   defaultLayer: MapLayerId;

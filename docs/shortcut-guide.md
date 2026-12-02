@@ -29,12 +29,12 @@
 1. 可直接使用上方当前 Worker 地址；只有需要自托管时，才按[部署说明](DEPLOYMENT.md)部署自己的 Worker 并取得 HTTPS 地址。
 2. 如果已经装过旧指令，先在「快捷指令」App 中复制一份备份，再打开设置指令的编辑界面。
 3. 在旧快捷指令中查找包含历史域名 `wloc-spoofer.wloc.workers.dev` 或 `wloc.xepesw.workers.dev` 的 URL 或文本动作，把该服务地址替换为当前 Worker 地址（或自己的 Worker 地址），保留 `/api/parse` 路径、查询参数及输入变量。历史域名仅用于定位旧动作，不应继续作为当前服务地址。
-4. 保留 `https://gs-loc.apple.com/wloc-settings/save`。它是客户端拦截的设备保存路径，不是旧公共 Worker。
+4. 保存路径使用 `https://gs-loc.apple.com/wloc-settings/save` 或当前部署同源的 `https://<你的Worker域名>/wloc-settings/save`。两者都由手机代理脚本在本机拦截，都不是 Worker 路由；Apple 原址在部分系统上会因证书校验失败，优先使用同源地址。
 5. 用地图分享链接检查解析和保存结果，再运行恢复指令确认清理行为。
 
 README 和模块中的新 GitHub 地址不会自动同步到已安装的快捷指令。旧 iCloud 分享快捷指令也没有更新发布；如果分享失效或不想手动迁移，仍可直接使用当前选点网页或 Scripting 控制面板。本仓库未恢复可直接导入的 `.shortcut` 文件。
 
-解析接口：`GET https://wloc-spoofer.xianggangyx.workers.dev/api/parse?format=json&u=<URL编码的地图链接>`，成功返回 `lat`、`lon`、`name`。使用「获取词典值」的旧快捷指令必须保留 `format=json`，并对输入地图链接进行 URL 编码。站点根地址返回选点网页，不能代替解析接口。不带 `format=json` 时默认返回 `lat=...&lon=...` 纯文本，供旧快捷指令兼容使用。保存接口仍为 `https://gs-loc.apple.com/wloc-settings/save`，它由手机代理脚本拦截，不是 Worker 路由；不要将这个 Apple 地址替换为 Worker 域名。
+解析接口：`GET https://wloc-spoofer.xianggangyx.workers.dev/api/parse?format=json&u=<URL编码的地图链接>`，成功返回 `lat`、`lon`、`name`。使用「获取词典值」的旧快捷指令必须保留 `format=json`，并对输入地图链接进行 URL 编码。站点根地址返回选点网页，不能代替解析接口。不带 `format=json` 时默认返回 `lat=...&lon=...` 纯文本，供旧快捷指令兼容使用。保存接口使用当前部署同源的 `/<你的Worker域名>/wloc-settings/save`（旧 `https://gs-loc.apple.com/wloc-settings/save` 仍被兼容，但部分系统会证书校验失败），它由手机代理脚本拦截，不是 Worker 路由；不要把它当成普通解析地址。
 
 手动构建快捷指令时：接收分享文本 → URL 编码后请求解析接口 → 检查成功 JSON → 将 lat/lon 传给保存接口。恢复操作使用相同保存路径并附 `?action=clear`。先检查失败响应，避免把空结果写入设备。
 

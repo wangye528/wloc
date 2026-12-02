@@ -43,6 +43,14 @@ app.get("/api/parse", async (c) => {
   }
 });
 
+// 设备管理路径: 必须由设备上的代理模块在本机拦截; Worker 本身不保存设备坐标。
+// 若模块未启用或未覆盖此请求, 这里给出明确失败而不是伪装 success。
+app.get("/wloc-settings/save", (c) => {
+  c.header('Cache-Control', 'no-store');
+  c.header('Access-Control-Allow-Origin', '*');
+  return c.json({ success: false, error: '设备接口未被本机 WLOC 模块拦截; 请在代理客户端启用 Apple WLOC 定位修改 模块并确认该域名在 MITM 列表中' }, 502);
+});
+
 // 兜底 500 也要带 CORS —— 否则快捷指令那边看到的是跨域错误, 而不是真正的原因。
 app.onError((e, c) => {
   c.header("Access-Control-Allow-Origin", "*");

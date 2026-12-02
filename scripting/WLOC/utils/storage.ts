@@ -1,6 +1,6 @@
 // 持久化存储层：校验所有读取数据，并显式报告写入失败。
 import type { AppSettings, FavoriteLocation, ActiveLocation } from "../types";
-import { DEFAULT_SETTINGS, STORAGE_KEYS } from "../constants";
+import { DEFAULT_SETTINGS, LEGACY_SAVE_API, STORAGE_KEYS } from "../constants";
 import { isValidCoordinate, readActiveLocation } from "./validation";
 
 type ActiveCacheRecord = {
@@ -78,7 +78,11 @@ export function loadSettings(): AppSettings {
     const saved = Storage.get<unknown>(STORAGE_KEYS.settings);
     if (!saved || typeof saved !== "object") return { ...DEFAULT_SETTINGS };
     const data = saved as Record<string, unknown>;
-    const saveApi = typeof data.saveApi === "string" && normalizeApi(data.saveApi) ? data.saveApi.trim() : DEFAULT_SETTINGS.saveApi;
+    const normalized = typeof data.saveApi === "string" ? normalizeApi(data.saveApi) : null;
+    // 旧版本把设备接口写成 Apple 原站地址; 该地址在部分系统上会被证书校验拒绝, 迁移到当前同源管理地址。
+    const saveApi = normalized && normalized !== DEFAULT_SETTINGS.saveApi && normalized === normalizeApi(LEGACY_SAVE_API)
+      ? DEFAULT_SETTINGS.saveApi
+      : normalized ?? DEFAULT_SETTINGS.saveApi;
     const defaultLayer = data.defaultLayer === "standard" || data.defaultLayer === "imagery" || data.defaultLayer === "hybrid"
       ? data.defaultLayer
       : DEFAULT_SETTINGS.defaultLayer;
@@ -92,6 +96,8 @@ export function loadSettings(): AppSettings {
 }
 
 export function saveSettings(settings: AppSettings): boolean {
+  // 保存时若仍是旧 Apple 地址, 也一并迁移, 避免用户再次遇到证书校验失败。
+  if (settings.saveApi.trim() === LEGACY_SAVE_API) settings = { ...settings, saveApi: DEFAULT_SETTINGS.saveApi };
   if (!normalizeApi(settings.saveApi) || !Number.isInteger(settings.accuracy) || settings.accuracy < 5 || settings.accuracy > 200) return false;
   try {
     return Storage.set(STORAGE_KEYS.settings, settings);

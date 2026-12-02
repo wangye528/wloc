@@ -19,6 +19,15 @@ test('首页包含源码入口且内联脚本可解析', async () => {
   for (const script of scripts) new vm.Script(script);
 });
 
+test('设备管理路径未被本机模块拦截时 Worker 不伪造成功', async () => {
+  const response = await app.request('/wloc-settings/save?action=query');
+  assert.equal(response.status, 502);
+  const data = await response.json();
+  assert.equal(data.success, false);
+  assert.match(data.error, /WLOC 模块/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
 test('API JSON 坐标结果带 CORS 和 no-store', async () => {
   const response = await app.request('/api/parse?u=31.230400,121.473700&format=json');
   assert.equal(response.status, 200);

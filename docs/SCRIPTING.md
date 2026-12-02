@@ -6,7 +6,7 @@
 
 1. 在 Surge 等代理客户端添加本仓库模块，开启模块、MITM 并信任证书。
 2. 运行 WLOC，在地图移动、选点或解析地图分享链接后点击「储存到设备」。
-3. 「设置」中的默认设备接口为 `https://gs-loc.apple.com/wloc-settings/save`。它由设备代理模块拦截，不应改成 Worker 地址。
+3. 「设置」中的默认设备接口为 `https://wloc-spoofer.xianggangyx.workers.dev/wloc-settings/save`，与选点页同源，由设备代理模块在本机拦截。旧的 `https://gs-loc.apple.com/wloc-settings/save` 仍会被模块拦截，但在部分系统上会因证书校验失败；控制面板会自动把旧地址迁移到当前地址。Worker 本身不保存设备坐标。
 4. 复杂短链和百度链接由 `https://wloc-spoofer.xianggangyx.workers.dev/api/parse` 解析。更换自建域名时同步修改 `constants.ts` 中的 `DEFAULT_PARSE_API`。
 5. 启动时会查询设备已保存坐标；查询失败会显示无法确认，不会将缓存当作已确认的设备位置。
 

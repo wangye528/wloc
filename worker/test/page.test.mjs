@@ -22,6 +22,7 @@ function page() {
     localStorage: { getItem: k => storage.has(k) ? storage.get(k) : null, setItem: (k,v) => storage.set(k,v) },
     confirm: () => true, setTimeout: () => 1, clearTimeout() {},
     fetch: url => { const task = deferred(); pending.push({ url, ...task }); return task.promise; },
+    location: { origin: 'https://wloc-spoofer.xianggangyx.workers.dev' },
   };
   const context = vm.createContext(sandbox);
   const script = [...getPageHtml().matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]).filter(x=>x.trim()).join('\n');
@@ -31,6 +32,11 @@ function page() {
   return { run, respond, pending, element, storage, sandbox };
 }
 const tick = async () => { for (let i=0;i<12;i++) await Promise.resolve(); };
+
+test('网页设备请求发到当前部署主机的设备管理路径', async () => {
+  const p = page(); p.respond(0, { success: true, latitude: 1, longitude: 2 }); await tick();
+  assert.ok(p.pending[0].url.startsWith('https://wloc-spoofer.xianggangyx.workers.dev/wloc-settings/save?action=query'));
+});
 
 test('网页设备查询接受数值零与字符串零', async () => {
   const p = page(); p.respond(0,{ success:true, latitude:'0', longitude:0, accuracy:25 }); await tick();

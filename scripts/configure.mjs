@@ -17,10 +17,10 @@ export async function generatedFiles() {
   const rawUrl = `https://raw.githubusercontent.com/${config.repository}/refs/heads/${config.branch}`;
   const site = config.siteUrl ? new URL(config.siteUrl) : null;
   const settingsApiUrl = site ? `${site.origin}/wloc-settings/save` : 'https://gs-loc.apple.com/wloc-settings/save';
-  const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+  const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const settingsHostPattern = site
-    ? `${escapeRegex(site.hostname)}|gs-loc(?:-cn)?\\\\.apple\\\\.com`
-    : 'gs-loc(?:-cn)?\\\\.apple\\\\.com';
+    ? `${escapeRegex(site.hostname)}|gs-loc(?:-cn)?\\.apple\\.com`
+    : "gs-loc(?:-cn)?\\.apple\\.com";
   const siteHostEntry = site ? `, ${site.hostname}` : '';
   const stashSiteHostEntry = site ? `\\n    - "${site.hostname}"` : '';
   const files = new Map();

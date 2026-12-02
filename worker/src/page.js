@@ -166,7 +166,7 @@ if (typeof L === 'undefined') {
   throw new Error('leaflet unavailable');
 }
 ${GCJ_BROWSER_JS}
-// 设备接口默认随 Command 在同一本地部署；也兼容直接请求 Apple wloc-settings/save。附近无 Cloudflare DNS 时改用本地本机代理。
+// 设备管理接口: 与当前部署同源, 由设备代理模块在本机拦截; 兼容仍请求 Apple 地址的旧配置。
 const SAVE_API = location.origin + '/wloc-settings/save';
 const FAV_KEY = 'wloc_favorites';
 // lat/lon 恒为 WGS84 —— 这是写进设备、也是 wloc 唯一认的坐标系。

@@ -3,7 +3,7 @@
 
 import { useState, NavigationStack, List, HStack, Text, Button, TextField, Section, Stepper, Image, Spacer } from "scripting";
 import type { AppSettings, MapLayerId } from "../types";
-import { MAP_LAYER_OPTIONS, DEFAULT_SAVE_API, DEFAULT_ACCURACY } from "../constants";
+import { MAP_LAYER_OPTIONS, DEFAULT_SAVE_API, LEGACY_SAVE_API, DEFAULT_ACCURACY } from "../constants";
 
 interface SettingsPageProps {
   settings: AppSettings;
@@ -11,7 +11,9 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ settings, onSave }: SettingsPageProps) {
-  const [saveApi, setSaveApi] = useState(settings.saveApi);
+  // 旧版本写入的是 Apple 原站地址, 打开设置页就换成当前同源管理地址。
+  const initialApi = settings.saveApi.trim() === LEGACY_SAVE_API ? DEFAULT_SAVE_API : settings.saveApi;
+  const [saveApi, setSaveApi] = useState(initialApi);
   const [defaultLayer, setDefaultLayer] = useState<MapLayerId>(settings.defaultLayer);
   const [accuracy, setAccuracy] = useState(settings.accuracy);
 
@@ -34,7 +36,7 @@ export function SettingsPage({ settings, onSave }: SettingsPageProps) {
       >
         <Section
           header={<Text>设备代理</Text>}
-          footer={<Text foregroundStyle="tertiaryLabel">WLOC 模块拦截 gs-loc.apple.com，默认指向该写入接口。如使用自建代理可在此修改。</Text>}
+          footer={<Text foregroundStyle="tertiaryLabel">设备管理接口由代理模块在本机拦截；默认与选点页同源。仍在使用旧 Apple 地址时会自动改为当前地址。</Text>}
         >
           <TextField
             title="写入接口地址"

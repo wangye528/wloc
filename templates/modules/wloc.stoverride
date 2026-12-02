@@ -9,8 +9,7 @@ http:
   mitm:
     - "gs-loc.apple.com"
     - "gs-loc-cn.apple.com"
-    - "gsp-ssl.ls.apple.com"
-    - "{{SITE_HOST}}"
+    - "gsp-ssl.ls.apple.com"{{STASH_SITE_HOST_ENTRY}}
     - "bluedot.is.autonavi.com"
     - "bluedot.is.autonavi.com.gds.alibabadns.com"
   script:

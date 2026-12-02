@@ -251,7 +251,7 @@ Certificate
 ```mermaid
 flowchart LR
     A[网页选点] --> B[点击“储存到设备”]
-    B --> C[请求 wloc-settings/save]
+    B --> C[请求 当前域名/wloc-settings/save]
     C --> D[WLOC 模块在本机拦截]
     D --> E[保存目标经纬度]
 ```
@@ -480,13 +480,9 @@ https://wloc-spoofer.xianggangyx.workers.dev/api/parse?format=json&u=...
 
 旧 iCloud 分享快捷指令尚未更新发布，请按[迁移说明](docs/shortcut-guide.md#替换旧解析服务)手动修改解析请求。使用「获取词典值」时须保留 `format=json`，并对输入地图链接进行 URL 编码；也可直接使用网页或 Scripting 控制面板。
 
-不要把：
+选点网页的保存请求走当前部署域名下的 `/wloc-settings/save`，旧 `https://gs-loc.apple.com/wloc-settings/save` 仍被模块兼容，但在部分系统上会因证书校验失败；两者都由本机 WLOC 模块拦截，都不是 Worker 路由。
 
-```text
-https://gs-loc.apple.com/wloc-settings/save
-```
-
-替换成 Worker 地址；这个 Apple 地址就是由本机 WLOC 模块拦截的保存路径。
+不要把它当成普通解析地址替换成 `/api/parse`；这个路径就是由本机 WLOC 模块拦截的保存接口。
 
 ### 快捷指令分享链接提示“无法找到捷径”
 
