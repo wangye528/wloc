@@ -17,6 +17,6 @@ GitHub 公共 API 对 `Yu9191/wloc` 和 `Yu9191` 用户均返回 404。它只证
 
 上游历史中曾有 `src/wloc-settings.js`，后在 `28e21ba` 删除；它是旧版片段，不能用于重建当前全部 dist。未找到完整 `wloc.js` 源码、根 package.json 或 Rollup 工程。查看旧代码可用 `git show 4821f11:src/wloc-settings.js`。
 
-[upstream-integrity.json](upstream-integrity.json) 记录恢复基线、两份 dist 和 LICENSE 的 SHA-256（规范化 LF 换行）。维护整理不改动这些文件。将来改动时应说明来源、建立测试并有意识地更新完整性记录。
+[upstream-integrity.json](upstream-integrity.json) 记录恢复基线及两份 dist 和 LICENSE 的 SHA-256（规范化 LF 换行）。`upstreamFiles` 保留上游原始摘要，`files` 核验当前发布文件。为使合法的零坐标可通过设备查询，本维护版对 `dist/wloc-settings.js` 的查询分支增加有限数值与经纬度范围校验；对应原始摘要、修改说明和脚本回归测试均保留。其他上游分发脚本与 LICENSE 不变。后续改动同样应说明来源、建立测试并有意识更新完整性记录。
 
 本次本地另留 Git bundle 及恢复目录，它们被 .gitignore 排除，不混入发布仓库。原始版本始终可以通过 `git show 529fcd8:README.md` 等 Git 命令查看。
