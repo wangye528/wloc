@@ -15,6 +15,7 @@ import {
   usesWgs84Locally,
   inRange,
   round6,
+  parseCoords,
 } from "../src/parse.js";
 import { GCJ_BROWSER_JS } from "../src/gcj-browser.js";
 
@@ -56,12 +57,13 @@ test("正文扫描必须关掉裸坐标兜底", () => {
   // 结果是把一个视角向量当成经纬度返回。
   const body = '{"a":1,"view_dir":"-0.8477,0.0000,-0.53"}';
   assert.equal(extractFromString(body, { allowBare: false }), null);
-  near(extractFromString(body), { lat: -0.8477, lon: 0, src: "text" }); // 允许兜底时确实会命中
+  assert.equal(extractFromString(body), null); // 默认也不能把 JSON 向量当成坐标
 });
 
 test("ll= 必须有词边界, 否则 scroll=/pull= 都会被当成坐标", () => {
   assert.equal(extractFromString("scroll=1.5,2.5", { allowBare: false }), null);
-  near(extractFromString("https://x/?ll=39.908823,116.397470"), {
+  assert.equal(extractFromString("https://x/?ll=39.908823,116.397470"), null);
+  near(extractFromString("https://maps.apple.com/?ll=39.908823,116.397470"), {
     lat: 39.908823,
     lon: 116.39747,
     src: "apple",

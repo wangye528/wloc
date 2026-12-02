@@ -1,0 +1,14 @@
+{
+  "name": "WLOC",
+  "icon": "location.fill",
+  "color": "rgba(0, 122, 255, 1)",
+  "version": "1.0.0",
+  "runInApp": true,
+  "description": "WLOC virtual location spoofer control panel — pick a coordinate on the map and write it to the device via the proxy module.",
+  "localizedNames": {
+    "zh": "WLOC 虚拟定位"
+  },
+  "localizedDescriptions": {
+    "zh": "WLOC 虚拟定位控制面板，在地图上选取坐标并通过代理模块写入设备。"
+  }
+}

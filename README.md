@@ -82,20 +82,26 @@ flowchart LR
 
 缺少任何一项，都可能出现“能打开网页但不能保存”“快捷指令请求失败”“保存成功但地图不变”等问题。
 
+## 本仓库选点入口
+
+- 网页选点：[打开自建 Worker](https://wloc-spoofer.xianggangyx.workers.dev/)。
+- Scripting 控制面板源码：[scripting/WLOC](scripting/WLOC/index.tsx)，安装与接口说明见 [Scripting 说明](docs/SCRIPTING.md)。
+- 网页和 Scripting 通过设备代理模块保存坐标；Cloudflare 仅提供页面与地图链接解析，不持久化设备坐标。
+
 ## 订阅地址
 
 <!-- subscriptions:start -->
 | 客户端 | 订阅地址 |
 | --- | --- |
-| Surge / Egern | [https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.sgmodule](https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.sgmodule) |
-| Quantumult X | [https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.conf](https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.conf) |
-| Loon | [https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.lpx](https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.lpx) |
-| Stash | [https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.stoverride](https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.stoverride) |
-| Shadowrocket | [https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.module](https://raw.githubusercontent.com/xepes0/wloc/refs/heads/main/modules/wloc.module) |
+| Surge / Egern | [https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.sgmodule](https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.sgmodule) |
+| Quantumult X | [https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.conf](https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.conf) |
+| Loon | [https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.lpx](https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.lpx) |
+| Stash | [https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.stoverride](https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.stoverride) |
+| Shadowrocket | [https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.module](https://raw.githubusercontent.com/wangye528/wloc/refs/heads/main/modules/wloc.module) |
 
-选点页面：[https://wloc.xepesw.workers.dev/](https://wloc.xepesw.workers.dev/)。
+选点页面：[https://wloc-spoofer.xianggangyx.workers.dev/](https://wloc-spoofer.xianggangyx.workers.dev/)。
 
-[浏览源码](https://github.com/xepes0/wloc) · [部署到 Cloudflare Workers](https://deploy.workers.cloudflare.com/?url=https://github.com/xepes0/wloc/tree/main/worker)
+[浏览源码](https://github.com/wangye528/wloc) · [部署到 Cloudflare Workers](https://deploy.workers.cloudflare.com/?url=https://github.com/wangye528/wloc/tree/main/worker)
 <!-- subscriptions:end -->
 
 Egern 沿用上游 Surge 模块兼容说明，尚未单独复核。Stash 使用原生 `.stoverride`。

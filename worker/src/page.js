@@ -126,7 +126,7 @@ body { font-family:-apple-system,system-ui,"SF Pro","Helvetica Neue",sans-serif;
     </div>
     <div class="row">
       <button class="btn btn-sm btn-secondary" onclick="queryActive()">刷新</button>
-      <button class="btn btn-sm btn-danger" onclick="clearActive()">清除数据</button>
+      <button class="btn btn-sm btn-danger" id="clearActiveBtn" onclick="clearActive()">清除数据</button>
     </div>
   </div>
   <div class="card">
@@ -175,6 +175,48 @@ let lat = 22.544577, lon = 113.94114;
 let selected = false;
 let activeLon = null, activeLat = null;
 let layerIsGcj = false;
+let operationVersion = 0, writeBusy = false;
+let positionVersion = 0;
+let favSnapshot = null, saveFeedbackTimer = null;
+
+// 只接受完整的十进制数，避免 Number(null)、parseFloat('12abc') 等宽松转换。
+function numberValue(value) {
+  if (typeof value === 'string') {
+    value = value.trim();
+    if (!/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(value)) return null;
+    value = Number(value);
+  }
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function positionValue(la, lo) {
+  la = numberValue(la); lo = numberValue(lo);
+  return la !== null && lo !== null && Math.abs(la) <= 90 && Math.abs(lo) <= 180
+    ? { lat: la, lon: lo } : null;
+}
+
+function radiusValue(value) {
+  const radius = numberValue(value);
+  if (radius === null || !Number.isInteger(radius) || radius < 0 || radius > 5000) {
+    throw new Error('扰动半径必须是 0 到 5000 的整数');
+  }
+  return radius;
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  try { return await response.json(); }
+  catch (e) { throw new Error('响应不是有效的 JSON'); }
+}
+
+async function deviceRequest(params, allowEmpty) {
+  const data = await fetchJson(SAVE_API + params, { method:'GET', mode:'cors', cache:'no-store' });
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('设备响应格式错误');
+  if (data.success === true) return data;
+  if (allowEmpty && data.success === false && data.error === '无已保存的坐标') return null;
+  throw new Error(typeof data.error === 'string' && data.error ? data.error : '设备未返回 success: true');
+}
 
 // 高德瓦片画的是 GCJ-02 地物, 而 Leaflet 按 WGS84 算「像素 -> 经纬度」。所以在
 // 高德图层上点中的那个读数, 其实是目标点的 GCJ-02 值; 不反算就直接存, 深圳一带
@@ -213,22 +255,30 @@ marker.on('dragend', e => { const p=e.target.getLatLng(); setPosFromDisplay(p.la
 map.on('click', e => { setPosFromDisplay(e.latlng.lat, e.latlng.lng); });
 
 function setPosFromDisplay(dLat, dLon) {
-  const w = fromDisplay(dLat, dLon);
-  setPos(w.lat, w.lon);
+  const p = positionValue(dLat, dLon);
+  if (!p) return setPos(dLat, dLon);
+  const w = fromDisplay(p.lat, p.lon);
+  return setPos(w.lat, w.lon);
 }
 
-// 参数恒为 WGS84。
+// 参数恒为 WGS84。成功选点也会使此前的解析、搜索和浏览器定位失效。
 function setPos(newLat, newLon) {
-  lat = newLat; lon = newLon; selected = true;
+  const p = positionValue(newLat, newLon);
+  if (!p) { toast('坐标无效：纬度须在 -90 到 90、经度须在 -180 到 180 之间', 3000); return false; }
+  lat = p.lat; lon = p.lon; selected = true;
+  ++positionVersion;
+  resetSaveFeedback();
   const d = toDisplay(lat, lon);
   marker.setLatLng([d.lat, d.lon]);
   document.getElementById('coords').textContent = '经度 ' + lon.toFixed(6) + '  纬度 ' + lat.toFixed(6);
+  return true;
 }
 
 function moveTo(newLat, newLon, zoom) {
-  setPos(newLat, newLon);
+  if (!setPos(newLat, newLon)) return false;
   const d = toDisplay(lat, lon);
   map.setView([d.lat, d.lon], zoom || 15);
+  return true;
 }
 
 function toast(msg, ms) {
@@ -242,18 +292,40 @@ function showError(show) {
 }
 
 /* ---- Favorites (localStorage) ---- */
+function validatedFavs(favs) {
+  if (!Array.isArray(favs)) throw new Error('收藏数据必须是数组');
+  return favs.map(f => {
+    const p = f && typeof f === 'object' && !Array.isArray(f) ? positionValue(f.lat, f.lon) : null;
+    if (!p || typeof f.name !== 'string' || !f.name.trim() || f.name.length > 30 ||
+        (f.time !== undefined && (typeof f.time !== 'string' || !Number.isFinite(Date.parse(f.time))))) {
+      throw new Error('收藏数据格式或坐标无效');
+    }
+    return { ...f, lat: p.lat, lon: p.lon };
+  });
+}
 function getFavs() {
-  try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch(e) { return []; }
+  try {
+    const value = localStorage.getItem(FAV_KEY);
+    return value === null ? [] : validatedFavs(JSON.parse(value));
+  } catch(e) { toast('读取收藏失败: ' + e.message, 3500); return null; }
 }
 function saveFavs(favs) {
-  localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(validatedFavs(favs)));
+    return true;
+  } catch(e) { toast('保存收藏失败: ' + e.message, 3500); return false; }
 }
 
 function renderFavs() {
   const favs = getFavs();
   const el = document.getElementById('favList');
   const clearBtn = document.getElementById('clearAllBtn');
-  clearBtn.style.display = favs.length ? '' : 'none';
+  clearBtn.style.display = favs && favs.length ? '' : 'none';
+  if (!favs) {
+    el.innerHTML = '<div class="fav-empty">收藏读取失败，请检查浏览器存储或清空收藏后重试</div>';
+    clearBtn.style.display = '';
+    return;
+  }
   if (!favs.length) {
     el.innerHTML = '<div class="fav-empty">暂无收藏，选好位置后点击「收藏位置」</div>';
     return;
@@ -277,7 +349,8 @@ function escHtml(s) {
 
 function addFav() {
   if (!selected) { toast('请先在地图上选择一个位置'); return; }
-  document.getElementById('favModalCoords').textContent = lon.toFixed(6) + ', ' + lat.toFixed(6);
+  favSnapshot = { lat, lon };
+  document.getElementById('favModalCoords').textContent = favSnapshot.lon.toFixed(6) + ', ' + favSnapshot.lat.toFixed(6);
   document.getElementById('favNameInput').value = '';
   document.getElementById('favModal').classList.add('show');
   setTimeout(() => document.getElementById('favNameInput').focus(), 100);
@@ -285,14 +358,17 @@ function addFav() {
 
 function closeFavModal() {
   document.getElementById('favModal').classList.remove('show');
+  favSnapshot = null;
 }
 
 function confirmFav() {
   const name = document.getElementById('favNameInput').value.trim();
-  if (!name) { toast('请输入备注名称'); return; }
+  if (!name || name.length > 30) { toast('请输入 1 到 30 字的备注名称'); return; }
+  if (!favSnapshot) { toast('请重新选择要收藏的位置'); return; }
   const favs = getFavs();
-  favs.push({ name, lon, lat, time: new Date().toISOString() });
-  saveFavs(favs);
+  if (!favs) return;
+  favs.push({ name, ...favSnapshot, time: new Date().toISOString() });
+  if (!saveFavs(favs)) return;
   closeFavModal();
   renderFavs();
   toast('已收藏: ' + name);
@@ -300,128 +376,171 @@ function confirmFav() {
 
 function loadFav(i) {
   const favs = getFavs();
-  if (!favs[i]) return;
+  if (!favs || !favs[i]) return;
   moveTo(favs[i].lat, favs[i].lon, 15);
   toast(favs[i].name + ' (' + favs[i].lon.toFixed(4) + ', ' + favs[i].lat.toFixed(4) + ')');
 }
 
 function delFav(i) {
   const favs = getFavs();
-  if (!favs[i]) return;
+  if (!favs || !favs[i]) return;
   const name = favs[i].name;
   favs.splice(i, 1);
-  saveFavs(favs);
+  if (!saveFavs(favs)) return;
   renderFavs();
   toast('已删除: ' + name);
 }
 
 function clearAllFav() {
   if (!confirm('确定清空所有收藏？')) return;
-  saveFavs([]);
+  if (!saveFavs([])) return;
   renderFavs();
   toast('已清空所有收藏');
 }
 
-/* ---- Active location query ---- */
-function queryActive() {
-  const el = document.getElementById('activeValue');
-  el.textContent = '查询中...';
-  fetch(SAVE_API + '?action=query', { method:'GET', mode:'cors', cache:'no-store' })
-    .then(r => r.json())
-    .then(d => {
-      if (d.success && d.longitude && d.latitude) {
-        activeLon = parseFloat(d.longitude);
-        activeLat = parseFloat(d.latitude);
-        const rr = d.randomRadius || 0;
-        el.textContent = '经度 ' + activeLon.toFixed(6) + '  纬度 ' + activeLat.toFixed(6) + (d.accuracy ? '  精度 ' + d.accuracy + 'm' : '') + (rr ? '  扰动 ' + rr + 'm' : '');
-        document.getElementById('radiusInput').value = rr;
-        renderFavs();
-      } else {
-        activeLon = null; activeLat = null;
-        el.textContent = '无已保存的坐标';
-        renderFavs();
-      }
-    })
-    .catch(() => {
-      el.textContent = '查询失败 (需要代理模块支持)';
-    });
+/* ---- Device operation state ---- */
+function resetSaveFeedback() {
+  clearTimeout(saveFeedbackTimer);
+  saveFeedbackTimer = null;
+  const btn = document.getElementById('saveBtn');
+  btn.className = 'btn btn-primary';
+  btn.textContent = writeBusy ? '储存中...' : '储存到设备';
 }
 
-function clearActive() {
+function setWriteBusy(busy) {
+  writeBusy = busy;
+  document.getElementById('saveBtn').disabled = busy;
+  document.getElementById('clearActiveBtn').disabled = busy;
+}
+
+function invalidateActive(message) {
+  activeLon = null; activeLat = null;
+  resetSaveFeedback();
+  document.getElementById('activeValue').textContent = message;
+  document.getElementById('status').textContent = '设备状态尚未确认，请刷新或重新储存';
+  renderFavs();
+}
+
+function displayActive(p, radius, accuracy) {
+  activeLon = p.lon; activeLat = p.lat;
+  document.getElementById('activeValue').textContent = '经度 ' + p.lon.toFixed(6) + '  纬度 ' + p.lat.toFixed(6) +
+    (accuracy !== null ? '  精度 ' + accuracy + 'm' : '') + (radius ? '  扰动 ' + radius + 'm' : '');
+  renderFavs();
+}
+
+/* ---- Active location query ---- */
+async function queryActive() {
+  // 写入期间不发查询，避免从设备读回尚未提交的旧值。
+  if (writeBusy) { toast('设备操作进行中，请稍后刷新'); return; }
+  const version = ++operationVersion;
+  invalidateActive('查询中...');
+  try {
+    const data = await deviceRequest('?action=query', true);
+    if (version !== operationVersion) return;
+    if (data === null) {
+      document.getElementById('activeValue').textContent = '无已保存的坐标';
+    } else {
+      const p = positionValue(data.latitude, data.longitude);
+      if (!p) throw new Error('设备返回的坐标无效');
+      const radius = radiusValue(data.randomRadius === undefined ? 0 : data.randomRadius);
+      const accuracy = data.accuracy === undefined ? null : numberValue(data.accuracy);
+      if (data.accuracy !== undefined && (accuracy === null || accuracy < 0)) throw new Error('设备返回的精度无效');
+      displayActive(p, radius, accuracy);
+      document.getElementById('radiusInput').value = radius;
+    }
+    showError(false);
+    document.getElementById('status').textContent = '选好位置后点击「储存到设备」写入代理工具';
+  } catch(e) {
+    if (version !== operationVersion) return;
+    invalidateActive('查询失败: ' + e.message);
+    showError(true);
+  }
+}
+
+async function clearActive() {
+  if (writeBusy) { toast('设备操作进行中，请稍后重试'); return; }
   if (!confirm('确定清除设备上已保存的坐标？清除后将使用模块默认参数或停止修改定位。')) return;
-  fetch(SAVE_API + '?action=clear', { method:'GET', mode:'cors', cache:'no-store' })
-    .then(r => r.json())
-    .then(d => {
-      if (d.success) {
-        activeLon = null; activeLat = null;
-        document.getElementById('activeValue').textContent = '已清除';
-        renderFavs();
-        toast('已清除设备坐标');
-      } else { toast('清除失败: ' + (d.error || ''), 3000); }
-    })
-    .catch(() => { toast('清除失败 - 请检查模块配置', 3000); });
+  const version = ++operationVersion;
+  invalidateActive('清除中...');
+  setWriteBusy(true);
+  showError(false);
+  try {
+    await deviceRequest('?action=clear');
+    if (version !== operationVersion) return;
+    document.getElementById('activeValue').textContent = '已清除';
+    document.getElementById('status').textContent = '已清除设备坐标';
+    toast('已清除设备坐标');
+  } catch(e) {
+    if (version !== operationVersion) return;
+    invalidateActive('清除失败: ' + e.message);
+    showError(true);
+    toast('清除失败: ' + e.message, 3500);
+  } finally {
+    setWriteBusy(false);
+    resetSaveFeedback();
+  }
 }
 
 /* ---- Save to device ---- */
 async function save() {
+  if (writeBusy) { toast('设备操作进行中，请稍后重试'); return; }
   if (!selected) { toast('请先在地图上选择一个位置'); return; }
+  const version = ++operationVersion;
+  // 点击时截取坐标和半径，响应回来后不能读取用户后来选择的点。
+  const snapshot = { lat, lon, radius: document.getElementById('radiusInput').value };
   const btn = document.getElementById('saveBtn');
-  btn.textContent = '储存中...'; btn.disabled = true;
+  invalidateActive('储存中...');
+  setWriteBusy(true);
+  btn.textContent = '储存中...';
   showError(false);
   try {
-    const radius = parseInt(document.getElementById('radiusInput').value) || 0;
-    const r = await fetch(SAVE_API + '?lon=' + lon + '&lat=' + lat + '&acc=25&randomRadius=' + radius, {
-      method: 'GET', mode: 'cors', cache: 'no-store'
-    });
-    const d = await r.json();
-    if (d.success) {
-      activeLon = lon; activeLat = lat;
+    const radius = radiusValue(snapshot.radius);
+    const p = positionValue(snapshot.lat, snapshot.lon);
+    if (!p) throw new Error('坐标无效');
+    await deviceRequest('?lon=' + p.lon + '&lat=' + p.lat + '&acc=25&randomRadius=' + radius);
+    if (version !== operationVersion) return;
+    displayActive(p, radius, 25);
+    document.getElementById('status').textContent = '\\u2713 已写入: ' + p.lon.toFixed(6) + ', ' + p.lat.toFixed(6) + ' \\u00b7 ' + new Date().toLocaleTimeString('zh-CN');
+    // 用户已换点时只更新设备状态，不将新选点的按钮标成已储存。
+    if (lat === p.lat && lon === p.lon) {
       btn.textContent = '\\u2713 已储存'; btn.className = 'btn btn-primary success';
-      document.getElementById('status').textContent = '\\u2713 已写入: ' + lon.toFixed(6) + ', ' + lat.toFixed(6) + ' \\u00b7 ' + new Date().toLocaleTimeString('zh-CN');
-      document.getElementById('activeValue').textContent = '经度 ' + lon.toFixed(6) + '  纬度 ' + lat.toFixed(6) + '  精度 25m';
-      renderFavs();
-      toast('\\u2713 坐标已写入设备，下次定位生效');
-      setTimeout(() => { btn.textContent='储存到设备'; btn.className='btn btn-primary'; btn.disabled=false; }, 2500);
-    } else {
-      throw new Error(d.error || '写入失败');
-    }
+      saveFeedbackTimer = setTimeout(() => {
+        if (version === operationVersion) resetSaveFeedback();
+      }, 2500);
+    } else resetSaveFeedback();
+    toast('\\u2713 坐标已写入设备，下次定位生效');
   } catch(e) {
-    btn.textContent = '储存到设备'; btn.className = 'btn btn-primary'; btn.disabled = false;
+    if (version !== operationVersion) return;
+    invalidateActive('储存失败: ' + e.message);
     showError(true);
-    toast('\\u2717 储存失败 - 请检查模块配置', 4000);
+    toast('\\u2717 储存失败: ' + e.message, 4000);
+  } finally {
+    setWriteBusy(false);
+    if (!btn.classList.contains('success')) resetSaveFeedback();
   }
 }
 
 function locateMe() {
   if (!navigator.geolocation) return toast('浏览器不支持定位');
+  const version = ++positionVersion;
   toast('获取位置中...');
   navigator.geolocation.getCurrentPosition(
-    pos => { moveTo(pos.coords.latitude, pos.coords.longitude, 16); toast('已获取当前位置'); },
-    err => toast('定位失败: ' + err.message, 3000),
+    pos => {
+      if (version !== positionVersion) return;
+      if (moveTo(pos.coords.latitude, pos.coords.longitude, 16)) toast('已获取当前位置');
+    },
+    err => { if (version === positionVersion) toast('定位失败: ' + err.message, 3000); },
     { enableHighAccuracy:true, timeout:10000 }
   );
 }
 
 function parseMapUrl(text) {
-  let m;
-  m = text.match(/ll=([0-9.-]+),([0-9.-]+)/);
-  if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
-  m = text.match(/@([0-9.-]+),([0-9.-]+)/);
-  if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
-  m = text.match(/lnglat=([0-9.-]+),([0-9.-]+)/);
-  if (m) return { lat: parseFloat(m[2]), lon: parseFloat(m[1]) };
-  m = text.match(/(?:location|center)=([0-9.-]+),([0-9.-]+)/);
-  if (m) return { lat: parseFloat(m[2]), lon: parseFloat(m[1]) };
-  m = text.match(/(-?[0-9]+\\.[0-9]+)[,\\s]+(-?[0-9]+\\.[0-9]+)/);
-  if (m) {
-    const a = parseFloat(m[1]), b = parseFloat(m[2]);
-    // 纬度绝对值不超过 90, 经度可达 180: 按绝对值判断谁是经度, 否则
-    // -122.009 这类西经会被当成纬度 (-122 < 90 恒成立)。
-    if (Math.abs(a) <= 90 && Math.abs(b) > 90) return { lat: a, lon: b };
-    if (Math.abs(b) <= 90 && Math.abs(a) > 90) return { lat: b, lon: a };
-    return { lat: a, lon: b };
-  }
-  return null;
+  if (typeof text !== 'string') return null;
+  const m = text.trim().match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))(?:\\s*[,，]\\s*|\\s+)([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$/);
+  if (!m) return null;
+  const a = numberValue(m[1]), b = numberValue(m[2]);
+  // 维持裸数对的经纬顺序推断；两个数都可能是纬度时按纬度、经度解释。
+  return Math.abs(a) > 90 ? positionValue(b, a) : positionValue(a, b);
 }
 
 // 含链接的输入交给服务端 /api/parse: 浏览器读不到跨域 302 的 Location 头, 短链
@@ -431,55 +550,59 @@ async function parseUrl() {
   const input = document.getElementById('urlInput').value.trim();
   if (!input) return toast('请粘贴地图链接或坐标');
 
-  const low = input.toLowerCase();
-  if (low.includes('http://') || low.includes('https://')) {
-    toast('解析中...');
-    let data;
-    try {
-      const r = await fetch('/api/parse?format=json&u=' + encodeURIComponent(input));
-      data = await r.json();
-    } catch (e) {
-      toast('解析服务不可达', 3000);
-      return;
-    }
-    if (!data || data.error || typeof data.lat !== 'number') {
-      toast(data && data.error ? data.error : '无法解析坐标，请检查链接格式', 3000);
-      return;
-    }
-    moveTo(data.lat, data.lon, 15);
-    toast(data.name ? '已解析: ' + data.name : '已解析: ' + data.lon.toFixed(4) + ', ' + data.lat.toFixed(4));
+  const version = ++positionVersion;
+  const result = parseMapUrl(input);
+  if (result) {
+    moveTo(result.lat, result.lon, 15);
+    toast('已解析: ' + result.lon.toFixed(4) + ', ' + result.lat.toFixed(4));
     return;
   }
 
-  const result = parseMapUrl(input);
-  if (!result) { toast('无法解析坐标，请检查链接格式', 3000); return; }
-  moveTo(result.lat, result.lon, 15);
-  toast('已解析: ' + result.lon.toFixed(4) + ', ' + result.lat.toFixed(4));
+  // 所有非裸坐标输入（包括 URL 和分享文本）统一交给 Worker 识别来源和坐标系。
+  toast('解析中...');
+  try {
+    const data = await fetchJson('/api/parse?format=json&u=' + encodeURIComponent(input));
+    if (version !== positionVersion) return;
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.error) {
+      throw new Error(data && typeof data.error === 'string' ? data.error : '无法解析坐标，请检查链接格式');
+    }
+    const p = positionValue(data.lat, data.lon);
+    if (!p) throw new Error('解析服务返回的坐标无效');
+    moveTo(p.lat, p.lon, 15);
+    toast(typeof data.name === 'string' && data.name ? '已解析: ' + data.name : '已解析: ' + p.lon.toFixed(4) + ', ' + p.lat.toFixed(4));
+  } catch (e) {
+    if (version === positionVersion) toast('解析失败: ' + e.message, 3000);
+  }
 }
 
 async function searchPlace() {
   const q = document.getElementById('searchInput').value.trim();
   if (!q) return toast('请输入地名');
+  const version = ++positionVersion;
   toast('搜索中...');
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
-    const results = await r.json();
+    const results = await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+    if (version !== positionVersion) return;
+    if (!Array.isArray(results)) throw new Error('搜索服务响应格式错误');
     if (!results.length) { toast('未找到: ' + q, 3000); return; }
-    const p = results[0];
-    moveTo(parseFloat(p.lat), parseFloat(p.lon), 15);
-    toast(p.display_name.slice(0, 40));
-  } catch(e) { toast('搜索失败', 3000); }
+    const first = results[0];
+    const p = first && positionValue(first.lat, first.lon);
+    if (!p) throw new Error('搜索服务返回的坐标无效');
+    moveTo(p.lat, p.lon, 15);
+    toast(typeof first.display_name === 'string' ? first.display_name.slice(0, 40) : '已找到坐标');
+  } catch(e) { if (version === positionVersion) toast('搜索失败: ' + e.message, 3000); }
 }
 
 document.addEventListener('paste', e => {
   const text = (e.clipboardData||window.clipboardData).getData('text');
   if (!text) return;
-  if (!(text.includes('map') || text.includes('loc') || text.includes('lnglat') || /[0-9]+\\.[0-9]+/.test(text))) return;
+  if (!(text.includes('map') || text.includes('loc') || text.includes('lnglat') || parseMapUrl(text))) return;
   const input = document.getElementById('urlInput');
   // 粘贴目标本来就是这个输入框时, 让浏览器原生插入即可; 此处再赋一次值,
   // 原生插入会叠加在后面, 结果是同一段文本出现两遍。
   if (e.target !== input) input.value = text;
-  setTimeout(parseUrl, 200);
+  const version = positionVersion;
+  setTimeout(() => { if (version === positionVersion) parseUrl(); }, 200);
 });
 document.getElementById('searchInput').addEventListener('keydown', e => { if(e.key==='Enter') searchPlace(); });
 document.getElementById('urlInput').addEventListener('keydown', e => { if(e.key==='Enter') parseUrl(); });
