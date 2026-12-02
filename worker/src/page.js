@@ -166,7 +166,8 @@ if (typeof L === 'undefined') {
   throw new Error('leaflet unavailable');
 }
 ${GCJ_BROWSER_JS}
-const SAVE_API = 'https://gs-loc.apple.com/wloc-settings/save';
+// 设备接口默认随 Command 在同一本地部署；也兼容直接请求 Apple wloc-settings/save。附近无 Cloudflare DNS 时改用本地本机代理。
+const SAVE_API = location.origin + '/wloc-settings/save';
 const FAV_KEY = 'wloc_favorites';
 // lat/lon 恒为 WGS84 —— 这是写进设备、也是 wloc 唯一认的坐标系。
 // 底图可能是 GCJ-02 图源, 屏幕上的经纬度与它并不相等, 换算集中在 toDisplay/
