@@ -53,8 +53,8 @@ flowchart TD
 → 在“证书信任设置”中开启完全信任
 → 确认代理 / VPN 正常连接
 → 在地图中选择目标位置
-→ 分享到「WLOC设置位置 xepes0」
-→ 快捷指令保存坐标并跳转到“定位服务”
+→ 打开本仓库选点页或 Scripting 控制面板
+→ 选择位置并点击「储存到设备」
 → 关闭定位服务
 → 开启飞行模式
 → 确认 Wi-Fi 和蓝牙同时关闭
@@ -76,7 +76,7 @@ flowchart LR
     A[代理客户端] --> B[WLOC 模块]
     B --> C[MITM / HTTPS 解密]
     C --> D[受信任的 CA 证书]
-    D --> E[网页选点 / 地图分享快捷指令]
+    D --> E[网页选点 / Scripting / 已迁移的分享快捷指令]
     E --> F[Apple 网络定位返回目标坐标]
 ```
 
@@ -166,11 +166,11 @@ gs-loc-cn.apple.com
 gsp-ssl.ls.apple.com
 ```
 
-因此必须启用代理客户端的 MITM / HTTPS 解密功能。
+因此必须启用代理客户端的 MITM / HTTPS 解密功能。模块已包含这些 MITM 主机名，但不会自动安装或信任 iOS 系统 CA。
 
-### 1. 在代理客户端中生成并安装 CA
+### 1. 在实际运行的代理客户端中安装当前 CA
 
-在客户端中找到类似：
+在实际运行的客户端中找到类似：
 
 ```text
 MITM
@@ -180,7 +180,7 @@ HTTPS Decryption
 Certificate
 ```
 
-的设置页，生成 CA 证书，然后选择“安装证书 / Install Certificate”。
+的设置页，选择当前 CA 的“安装证书 / Install Certificate”；尚无 CA 时再按客户端提示生成。
 
 ### 2. 安装 iOS 描述文件
 
@@ -225,28 +225,22 @@ Certificate
 
 完成后返回代理客户端，确认 **WLOC 模块、MITM、代理 / VPN** 都处于启用状态。
 
-## 三、安装快捷指令
+## 三、快捷指令（可选，旧版需手动迁移）
 
 | 快捷指令 | 安装入口 | 用途 |
 | --- | --- | --- |
-| WLOC设置位置 xepes0 | [https://www.icloud.com/shortcuts/0a6465168d554135b78008a8b4bd7c01](https://www.icloud.com/shortcuts/0a6465168d554135b78008a8b4bd7c01) | 从地图分享位置，解析坐标并保存到代理客户端 |
-| wloc 清理恢复位置 | [https://www.icloud.com/shortcuts/f42632d406504f24a2cd163af4fe012f](https://www.icloud.com/shortcuts/f42632d406504f24a2cd163af4fe012f) | 清除已保存的虚拟坐标 |
+| WLOC 设置位置快捷指令（旧版） | 旧 iCloud 分享入口，可能含旧解析域名 | 若继续使用，先按迁移说明更新 Worker 地址 |
+| wloc 清理恢复位置（旧版） | 旧 iCloud 分享入口 | 清除坐标前请确认客户端模块正常运行 |
 
-“WLOC设置位置 xepes0”基于原作者版本，当前解析服务为：
+本分支不托管或自动更新 iCloud 快捷指令。旧分享版本可能仍写着其他解析域名；若继续使用，先按[迁移说明](docs/shortcut-guide.md#替换旧解析服务)改为本仓库 Worker。直接使用网页或 Scripting 控制面板无需安装快捷指令。
 
-```text
-https://wloc.xepesw.workers.dev/api/parse
-```
-
-维护者已对当前快捷指令的 `/api/parse?format=json` 解析链路进行过真机测试。**这只表示快捷指令解析链路可工作，不代表 iOS 27 正式版支持传统 WLOC。**
-
-已安装的旧快捷指令不会自动更新；如果一直使用旧版本，可能出现“获取词典值失败”等错误。更多迁移说明见 [快捷指令迁移说明](docs/shortcut-guide.md#快捷指令)。
+**旧 iCloud 分享快捷指令尚未更新发布，需手动迁移；网页和 Scripting 控制面板可直接使用。**
 
 ## 四、方法 A：直接使用网页选点
 
 打开：
 
-**https://wloc.xepesw.workers.dev/**
+**https://wloc-spoofer.xianggangyx.workers.dev/**
 
 可以在地图上选点、搜索地点、输入经纬度或粘贴地图分享链接。
 
@@ -265,7 +259,9 @@ flowchart LR
 > [!IMPORTANT]
 > 使用网页保存时，Safari 必须经过当前启用 WLOC 的代理客户端。网页显示成功只代表保存链路完成，不等于系统定位一定已经改变。
 
-## 五、方法 B：Apple 地图分享到快捷指令
+## 五、方法 B：Apple 地图分享到快捷指令（需先迁移）
+
+以下流程适用于已按[迁移说明](docs/shortcut-guide.md#替换旧解析服务)手动更新的旧指令。`WLOC设置位置 xepes0` 是旧分享名称，实际名称以本机为准。
 
 ### 1. 在 Apple 地图中选位置
 
@@ -312,7 +308,7 @@ Apple 地图
 
 检查“WLOC设置位置 xepes0”是否出现在系统分享菜单中。
 
-## 六、高德地图分享到快捷指令
+## 六、高德地图分享到快捷指令（需先迁移）
 
 高德地图通常需要先进入系统分享菜单：
 
@@ -327,9 +323,9 @@ Apple 地图
 
 不要只复制地点名称。快捷指令需要地图分享产生的 URL / 文本，再交给解析接口转换成经纬度。
 
-## 七、快捷指令保存坐标后：必须按顺序刷新定位
+## 七、保存坐标后：必须按顺序刷新定位
 
-“WLOC设置位置 xepes0”保存坐标后，会跳转到：
+通过网页、Scripting 或已迁移的快捷指令保存坐标后，打开：
 
 ```text
 设置
@@ -337,7 +333,7 @@ Apple 地图
 → 定位服务
 ```
 
-接下来按以下顺序操作。
+部分旧快捷指令会自动跳转到此页；使用网页或 Scripting 时请手动打开。接下来按以下顺序操作。
 
 ### 1. 关闭定位服务
 
@@ -388,8 +384,8 @@ Apple 地图
 
 ```mermaid
 flowchart TD
-    A[地图分享给 WLOC 快捷指令] --> B[快捷指令保存目标坐标]
-    B --> C[跳转“定位服务”]
+    A[网页 / Scripting / 已迁移的快捷指令] --> B[保存目标坐标]
+    B --> C[打开“定位服务”]
     C --> D[关闭定位服务]
     D --> E[开启飞行模式]
     E --> F[确认 Wi-Fi / 蓝牙关闭]
@@ -432,11 +428,7 @@ flowchart TD
 
 ## 九、恢复真实位置
 
-运行：
-
-**wloc 清理恢复位置**
-
-也可以通过网页清除已经保存的坐标。
+通过网页或 Scripting 控制面板清除已经保存的坐标。若使用旧版 **wloc 清理恢复位置** 快捷指令，请先核对其清理动作；该 iCloud 分享版本尚未更新发布。
 
 清除后建议：
 
@@ -470,6 +462,12 @@ latitude
 5. CA 是否在“证书信任设置”中开启完全信任；
 6. 快捷指令和 Safari 请求是否经过当前代理客户端。
 
+### 截图提示 `gs-loc.apple.com` 证书无效
+
+安装**实际运行的代理客户端当前使用的 CA** 描述文件，并在 iOS「设置 → 通用 → 关于本机 → 证书信任设置」对该 CA 开启完全信任。更换客户端或重新生成过 CA 时，已安装并信任的 CA 必须与当前客户端一致。
+
+在该客户端中确认 **MITM / HTTPS 解密**和 **Apple WLOC 模块**均已启用。模块虽含 `gs-loc.apple.com` 等主机名，但不会自动安装或信任系统 CA。上游连接的 `skip-cert-verify` 仅影响代理到上游服务器的证书校验，不能解决 iOS / 快捷指令对代理签发证书的信任问题。
+
 ### “获取词典值失败”
 
 通常表示快捷指令原本期望获得 JSON，但实际拿到了普通文本、旧接口结果或错误页面。
@@ -477,10 +475,10 @@ latitude
 当前解析接口使用：
 
 ```text
-https://wloc.xepesw.workers.dev/api/parse?format=json&u=...
+https://wloc-spoofer.xianggangyx.workers.dev/api/parse?format=json&u=...
 ```
 
-如果仍在使用旧快捷指令，请改用 README 当前提供的版本。
+旧 iCloud 分享快捷指令尚未更新发布，请按[迁移说明](docs/shortcut-guide.md#替换旧解析服务)手动修改解析请求。使用「获取词典值」时须保留 `format=json`，并对输入地图链接进行 URL 编码；也可直接使用网页或 Scripting 控制面板。
 
 不要把：
 
@@ -492,9 +490,9 @@ https://gs-loc.apple.com/wloc-settings/save
 
 ### 快捷指令分享链接提示“无法找到捷径”
 
-先重新打开 README 当前提供的 iCloud 快捷指令链接。如果 iCloud 分享服务暂时异常，也可以直接使用网页选点：
+旧 iCloud 分享入口尚未更新发布，重新导入旧链接不会获得新版解析配置。可手动迁移已安装的旧指令，或直接使用网页选点 / Scripting 控制面板。网页地址：
 
-**https://wloc.xepesw.workers.dev/**
+**https://wloc-spoofer.xianggangyx.workers.dev/**
 
 ### 网页显示保存成功，但地图位置不变
 
@@ -543,7 +541,8 @@ CA 是否已在“证书信任设置”开启完全信任：
 | --- | --- |
 | iOS 27 正式版无法使用 | 当前传统 WLOC 不支持 |
 | 快捷指令“网络连接已中断” | iOS 版本、MITM、CA 完全信任、VPN |
-| “获取词典值失败” | 是否使用最新快捷指令、解析接口是否返回 JSON |
+| `gs-loc.apple.com` 证书无效 | 实际运行客户端的当前 CA 是否已安装并完全信任、MITM 和 Apple WLOC 模块是否启用 |
+| “获取词典值失败” | 旧指令是否已手动迁移到当前 `/api/parse`、解析接口是否返回 JSON |
 | 分享菜单没有 WLOC | 快捷指令是否安装、是否出现在系统分享菜单 |
 | 模块下载失败 | GitHub Raw 是否能访问 |
 | 网页打不开 | Worker / CDN / 当前网络 |
@@ -567,7 +566,7 @@ npm run deploy
 
 本项目使用 Node.js 22 或更新版本；Wrangler 已固定到锁文件。部署不需要 KV 或数据库。Cloudflare Pages 配置也保留，见[部署说明](docs/DEPLOYMENT.md)。
 
-原作者的公共 Worker 和 Pages 不再作为默认选点服务；上方设置位置快捷指令已使用本仓库的新解析服务，自行部署时可按实际地址迁移。新维护者在 `project.config.json` 中填写仓库、发布分支及可选的选点站点，再运行：
+原作者的公共 Worker 和 Pages 不再作为默认选点服务；当前网页和 Scripting 使用本仓库解析服务。旧 iCloud 分享快捷指令尚未更新发布，需按[迁移说明](docs/shortcut-guide.md#替换旧解析服务)手动修改解析地址；自行部署时使用自己的 Worker 地址。新维护者在 `project.config.json` 中填写仓库、发布分支及可选的选点站点，再运行：
 
 ```sh
 npm run configure
