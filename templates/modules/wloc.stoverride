@@ -9,7 +9,7 @@ http:
   mitm:
     - "gs-loc.apple.com"
     - "gs-loc-cn.apple.com"
-    - "gsp-ssl.ls.apple.com"{{STASH_SITE_HOST_ENTRY}}
+    - "gsp-ssl.ls.apple.com"{{STASH_SETTINGS_HOST_ENTRY}}
     - "bluedot.is.autonavi.com"
     - "bluedot.is.autonavi.com.gds.alibabadns.com"
   script:
@@ -21,7 +21,7 @@ http:
       max-size: 0
       timeout: 30
       argument: longitude=113.94114&latitude=22.544577&accuracy=25&randomRadius=0&logLevel=info
-    - match: ^https?:\/\/(?:{{SETTINGS_HOST_PATTERN}})\/wloc-settings\/save
+    - match: ^https:\/\/(?:{{SETTINGS_HOST_PATTERN}})\/wloc-settings\/save
       name: WLOC.Settings
       type: request
       require-body: false

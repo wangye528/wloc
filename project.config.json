@@ -1,5 +1,6 @@
 {
   "repository": "wangye528/wloc",
   "branch": "main",
-  "siteUrl": "https://wloc-spoofer.xianggangyx.workers.dev/"
+  "siteUrl": "https://wloc-spoofer.xianggangyx.workers.dev/",
+  "settingsApiUrl": "https://wloc-spoofer.xianggangyx.workers.dev/wloc-settings/save"
 }

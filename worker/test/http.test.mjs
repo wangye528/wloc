@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import app from '../src/index.js';
-import { SOURCE_URL, MODULE_LINKS } from '../src/project.js';
+import { SOURCE_URL, SETTINGS_API_URL, MODULE_LINKS } from '../src/project.js';
+
+test('首页使用配置的 HTTPS 管理地址', async () => {
+  const response = await app.request('/');
+  const html = await response.text();
+  assert.equal(new URL(SETTINGS_API_URL).protocol, 'https:');
+  assert.ok(html.includes(SETTINGS_API_URL));
+});
 
 test('首页包含源码入口且内联脚本可解析', async () => {
   const response = await app.request('/');
@@ -26,6 +33,8 @@ test('设备管理路径未被本机模块拦截时 Worker 不伪造成功', asy
   assert.equal(data.success, false);
   assert.match(data.error, /WLOC 模块/);
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('pragma'), 'no-cache');
+  assert.equal(response.headers.get('access-control-allow-methods'), 'GET');
 });
 
 test('API JSON 坐标结果带 CORS 和 no-store', async () => {

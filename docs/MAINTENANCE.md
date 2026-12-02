@@ -8,14 +8,14 @@
 
 - dist 缺少完整源工程，当前保持字节语义与上游一致；优先补齐可审阅源码和可复现构建。
 - 上游报告 iOS 27 beta 6 起的 TLS 限制，未获得本分支真机验证。不要仅凭网页或单元测试宣称兼容。
-- dist 设置脚本对经纬度 0 的查询使用真值判断；缺失保存参数也有变成 0 的风险，需建立独立回归测试后修复。
-- 设置接口仍沿用上游宽松 CORS 和 GET 写入方式；变更需要考虑网页与快捷指令兼容。
+- dist 设置脚本不是完整可复现构建；已对查询零坐标修复和管理响应缓存头维护独立回归用例及完整性记录。缺失保存参数仍需审阅上游来源后独立修复。
+- 设置接口仍使用 GET 写入与通配 CORS 以兼容现有客户端；管理响应明确 no-store，且不声明未实现的 OPTIONS 预检。
 - 地图短链和 DNS 行为依赖外部服务；解析器的字面 IP 限制不等于完整 SSRF 防护，不应未经审查移植成可访问内网的普通 Node 服务。
 - 原始第三方打包清单、许可证声明冲突及已失效的 PR 讨论仍需追溯。
 
 ## 每次发布
 
-1. 核对 project.config.json 中的公开仓库、目标分支或 tag 和站点。
+1. 核对 project.config.json 中的公开仓库、目标分支或 tag、选点站点和 HTTPS 管理端点。
 2. 运行 `npm run configure`、`npm run check:release`、`npm test`。
 3. 运行 Workers dry-run 和 Pages Functions 构建。
 4. 审阅 `git diff --check` 和变更；确保不包含 token、证书私钥、.dev.vars、本地 bundle、node_modules。

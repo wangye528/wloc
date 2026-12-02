@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { getPageHtml } from '../src/page.js';
+import { SETTINGS_API_URL } from '../src/project.js';
 
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
 function page() {
@@ -21,7 +22,7 @@ function page() {
     navigator: {}, window: {}, console,
     localStorage: { getItem: k => storage.has(k) ? storage.get(k) : null, setItem: (k,v) => storage.set(k,v) },
     confirm: () => true, setTimeout: () => 1, clearTimeout() {},
-    fetch: url => { const task = deferred(); pending.push({ url, ...task }); return task.promise; },
+    fetch: (url, options) => { const task = deferred(); pending.push({ url, options, ...task }); return task.promise; },
     location: { origin: 'https://wloc-spoofer.xianggangyx.workers.dev' },
   };
   const context = vm.createContext(sandbox);
@@ -33,9 +34,11 @@ function page() {
 }
 const tick = async () => { for (let i=0;i<12;i++) await Promise.resolve(); };
 
-test('网页设备请求发到当前部署主机的设备管理路径', async () => {
+test('网页设备请求发到配置的 HTTPS 管理地址且禁用缓存', async () => {
   const p = page(); p.respond(0, { success: true, latitude: 1, longitude: 2 }); await tick();
-  assert.ok(p.pending[0].url.startsWith('https://wloc-spoofer.xianggangyx.workers.dev/wloc-settings/save?action=query'));
+  assert.ok(p.pending[0].url.startsWith(SETTINGS_API_URL + '?action=query'));
+  assert.equal(new URL(p.pending[0].url).protocol, 'https:');
+  assert.equal(p.pending[0].options.cache, 'no-store');
 });
 
 test('网页设备查询接受数值零与字符串零', async () => {

@@ -11,7 +11,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ settings, onSave }: SettingsPageProps) {
-  // 旧版本写入的是 Apple 原站地址, 打开设置页就换成当前同源管理地址。
+  // 旧版本写入的是 Apple 原站地址，打开设置页就迁移到 HTTPS 管理地址。
   const initialApi = settings.saveApi.trim() === LEGACY_SAVE_API ? DEFAULT_SAVE_API : settings.saveApi;
   const [saveApi, setSaveApi] = useState(initialApi);
   const [defaultLayer, setDefaultLayer] = useState<MapLayerId>(settings.defaultLayer);
@@ -36,7 +36,7 @@ export function SettingsPage({ settings, onSave }: SettingsPageProps) {
       >
         <Section
           header={<Text>设备代理</Text>}
-          footer={<Text foregroundStyle="tertiaryLabel">设备管理接口由代理模块在本机拦截；默认与选点页同源。仍在使用旧 Apple 地址时会自动改为当前地址。</Text>}
+          footer={<Text foregroundStyle="tertiaryLabel">设备管理接口必须使用 HTTPS 并由代理模块在本机拦截。旧 Apple 地址会自动迁移为当前管理地址。</Text>}
         >
           <TextField
             title="写入接口地址"

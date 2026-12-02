@@ -1,5 +1,5 @@
 import { GCJ_BROWSER_JS } from "./gcj-browser.js";
-import { SOURCE_URL, MODULE_LINKS } from "./project.js";
+import { SOURCE_URL, SETTINGS_API_URL, MODULE_LINKS } from "./project.js";
 
 export function getPageHtml() {
   return `<!DOCTYPE html>
@@ -166,8 +166,8 @@ if (typeof L === 'undefined') {
   throw new Error('leaflet unavailable');
 }
 ${GCJ_BROWSER_JS}
-// 设备管理接口: 与当前部署同源, 由设备代理模块在本机拦截; 兼容仍请求 Apple 地址的旧配置。
-const SAVE_API = location.origin + '/wloc-settings/save';
+// 设备管理接口使用独立配置的 HTTPS 地址，由设备代理模块在本机拦截。
+const SAVE_API = ${JSON.stringify(SETTINGS_API_URL)};
 const FAV_KEY = 'wloc_favorites';
 // lat/lon 恒为 WGS84 —— 这是写进设备、也是 wloc 唯一认的坐标系。
 // 底图可能是 GCJ-02 图源, 屏幕上的经纬度与它并不相等, 换算集中在 toDisplay/

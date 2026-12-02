@@ -47,7 +47,9 @@ app.get("/api/parse", async (c) => {
 // 若模块未启用或未覆盖此请求, 这里给出明确失败而不是伪装 success。
 app.get("/wloc-settings/save", (c) => {
   c.header('Cache-Control', 'no-store');
+  c.header('Pragma', 'no-cache');
   c.header('Access-Control-Allow-Origin', '*');
+  c.header('Access-Control-Allow-Methods', 'GET');
   return c.json({ success: false, error: '设备接口未被本机 WLOC 模块拦截; 请在代理客户端启用 Apple WLOC 定位修改 模块并确认该域名在 MITM 列表中' }, 502);
 });
 

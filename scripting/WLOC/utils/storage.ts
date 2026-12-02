@@ -12,7 +12,7 @@ type ActiveCacheRecord = {
 function normalizeApi(saveApi: string): string | null {
   try {
     const url = new URL(saveApi.trim());
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.protocol !== "https:") return null;
     url.hash = "";
     return url.toString();
   } catch {

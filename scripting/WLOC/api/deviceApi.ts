@@ -1,4 +1,4 @@
-// 设备代理 API：WLOC 模块拦截 gs-loc.apple.com 的 save/query/clear 请求。
+// 设备代理 API：WLOC 模块拦截 HTTPS 管理地址的 save/query/clear 请求。
 import { fetch } from "scripting";
 import type { ActiveLocation, DeviceApiResponse } from "../types";
 import { isValidCoordinate, readActiveLocation } from "../utils/validation";
@@ -8,10 +8,10 @@ function buildUrl(saveApi: string, params: Record<string, string>): string {
   try {
     url = new URL(saveApi.trim());
   } catch {
-    throw new Error("设备接口地址无效，请填写完整的 HTTP/HTTPS 地址");
+    throw new Error("设备管理接口地址无效，请填写完整的 HTTPS 地址");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new Error("设备接口仅支持 HTTP/HTTPS 地址");
+  if (url.protocol !== "https:") {
+    throw new Error("设备管理接口必须使用 HTTPS 地址");
   }
   url.hash = "";
   // 清理旧动作和坐标，保留自建接口需要的其它查询参数。

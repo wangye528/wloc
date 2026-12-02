@@ -569,14 +569,15 @@ npm run configure
 npm run check:release
 ```
 
-该命令会统一更新五种模块的脚本、图标和主页地址，以及本页订阅地址和网页源码入口。
+该命令会统一更新五种模块、Scripting 默认 HTTPS 管理地址、Worker 管理地址、网页源码入口和订阅地址。网页站点 `siteUrl` 与设备管理端点 `settingsApiUrl` 分开配置；模块必须 MITM 管理端点主机，管理请求才会写入本机存储。
 
 ## 工作原理与数据
 
 ```text
-选点网页 → gs-loc.apple.com/wloc-settings/save
+选点网页 / Scripting → HTTPS settingsApiUrl
          → 客户端模块拦截并写入 wloc_settings
-WLOC 响应 → dist/wloc.js 读取配置并修改返回坐标
+系统定位请求 → gs-loc.apple.com/clls/wloc
+             → 客户端模块读取配置并修改返回坐标
 ```
 
 - `worker/src/`：网页、地图链接解析、GCJ-02/BD-09/WGS84 转换与 HTTP 路由。
